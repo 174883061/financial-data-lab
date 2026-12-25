@@ -7,7 +7,7 @@ flowchart LR
     A[Yahoo Finance] -->|yfinance| B[load_stock_info.py]
     B -->|MERGE| C[(STOCK_INFO)]
     C --> D[Semantic view STOCK_INFO_SV]
-    D --> E[Cortex Agent STOCK_AGENT]
+    D --> E[Cortex Agent LILIS_AGENT]
     L[Liquibase] -.deploys.-> C
     L -.deploys.-> D
     L -.deploys.-> E
@@ -117,14 +117,14 @@ ORDER BY MARKET_CAP DESC;
 
 ### Ask the agent
 
-In Snowsight, open **AI & ML → Agents → Stock Assistant** and ask, for example:
+In Snowsight, open **AI & ML → Agents → LILIS_AGENT** and ask, for example:
 
-- Which has the higher market cap, Apple or Microsoft?
+- Which company has the highest market cap?
 - Compare the P/E ratio and profit margin of Apple and Microsoft
 
 ## Changing the database
 
-Add a new file to `liquibase/changes/`, append it to `changelog.yaml`, and run `mvn liquibase:update`. Do not edit deployed changes. The exceptions are the semantic view (004) and the agent (005), which are redeployed whenever their file changes.
+Add a new file to `liquibase/changes/`, append it to `changelog.yaml`, and run `mvn liquibase:update`. Do not edit deployed changes. The exceptions are the semantic view (004) and the agent (005), which are redeployed whenever their file changes. Edits made to them in Snowsight are then overwritten.
 
 ## Known limitations
 
