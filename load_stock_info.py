@@ -1,9 +1,10 @@
-"""从 yfinance 读取多家公司的信息，写入 Snowflake 的 STOCK_INFO 表。
+"""Load company data from yfinance into the Snowflake STOCK_INFO table.
 
-运行（在项目文件夹）：
-  python load_stock_info.py              写入当前快照（全部字段）
-  python load_stock_info.py 2026-12-23   补录某个交易日（只有价格、成交量和公司基本信息）
-连接信息读取自 liquibase/ 下的两个 .properties 文件，与 Liquibase 共用。
+Usage (from the project folder):
+  python load_stock_info.py              load the current snapshot (all fields)
+  python load_stock_info.py 2026-12-23   backfill one trading day (prices, volume and basic company data only)
+
+Connection settings come from the two .properties files in liquibase/, shared with Liquibase.
 """
 import json
 import math
@@ -17,12 +18,12 @@ import snowflake.connector
 import yfinance as yf
 from cryptography.hazmat.primitives import serialization
 
-# 想读取哪些公司，改这里（Yahoo Finance 的股票代码）
+# Companies to load, as Yahoo Finance ticker symbols
 TICKERS = ["AAPL", "MSFT", "GOOGL", "AMZN", "NVDA", "META", "TSLA"]
 
 CONFIG_DIR = Path(__file__).resolve().parent / "liquibase"
 
-# 表的列名 -> (yfinance 字段名, 类型)。DATE / TIMESTAMP_NTZ 字段在源数据中是 epoch 秒
+# Table column -> (yfinance field, type). DATE and TIMESTAMP_NTZ fields are epoch seconds in the source
 COLUMNS = {
     "SYMBOL": ("symbol", "VARCHAR"),
     "MARKET_TIME": ("regularMarketTime", "TIMESTAMP_NTZ"),
@@ -76,7 +77,7 @@ COLUMNS = {
 }
 KEY_COLUMNS = ("SYMBOL", "MARKET_TIME")
 
-# 补录历史时可以沿用当前值的字段（不随交易日变化的公司基本信息）
+# Basic company fields whose current values can be reused when backfilling
 STATIC_FIELDS = (
     "symbol", "longName", "quoteType", "fullExchangeName", "currency", "financialCurrency",
     "sector", "industry", "city", "state", "country", "website", "exchangeTimezoneName",
@@ -94,7 +95,7 @@ def read_properties(path):
 
 
 def load_private_key(path, password):
-    """连接器不支持 JDBC 所需的 3DES 加密私钥，因此在内存中解密后再传入。"""
+    """Decrypt the key in memory: the connector cannot read the 3DES encryption that JDBC needs."""
     key = serialization.load_pem_private_key(Path(path).read_bytes(), password.encode())
     return key.private_bytes(
         serialization.Encoding.DER,
@@ -125,7 +126,7 @@ def connect():
 
 
 def clean(value):
-    """把 NaN / Infinity 换成 None，它们不是合法的 JSON 数值。"""
+    """Replace NaN and Infinity with None, since they are not valid JSON numbers."""
     if isinstance(value, dict):
         return {k: clean(v) for k, v in value.items()}
     if isinstance(value, list):
@@ -162,12 +163,15 @@ def build_merge_sql():
 def read_snapshot(ticker):
     info = clean(yf.Ticker(ticker).info)
     if not info.get("symbol") or not info.get("regularMarketTime"):
-        raise ValueError("没有行情数据，请检查股票代码")
+        raise ValueError("no market data, check the ticker symbol")
     return info
 
 
 def read_history(ticker, day):
-    """用日线数据拼出某个交易日的记录。历史上没有的字段（市值、市盈率等）不填。"""
+    """Build a record for one trading day from daily prices.
+
+    Fields without history (market cap, P/E and so on) are left out.
+    """
     stock = yf.Ticker(ticker)
     current = read_snapshot(ticker)
     prices = stock.history(
@@ -175,9 +179,9 @@ def read_history(ticker, day):
     )
     prices = prices[prices["Close"].notna()]
     if prices.empty or prices.index[-1].date() != day:
-        raise ValueError(f"{day} 没有日线数据（可能不是交易日）")
+        raise ValueError(f"no daily prices for {day} (possibly not a trading day)")
     row = prices.iloc[-1]
-    # 日线不含收盘时刻，统一记为交易所当地 16:00
+    # Daily prices carry no closing time, so use 16:00 exchange time
     closed_at = datetime.combine(day, time(16), ZoneInfo(current["exchangeTimezoneName"]))
     info = {key: current.get(key) for key in STATIC_FIELDS}
     info.update(
@@ -203,16 +207,16 @@ def has_row_for_day(cursor, info, day):
 
 
 def fetch(tickers, day=None):
-    """返回 (成功读取的数据, 失败的代码)。"""
+    """Return (fetched records, failed tickers)."""
     infos, failed = [], []
     for ticker in tickers:
         try:
             info = read_history(ticker, day) if day else read_snapshot(ticker)
         except Exception as error:
-            print(f"[失败] {ticker}: {error}")
+            print(f"[failed] {ticker}: {error}")
             failed.append(ticker)
         else:
-            print(f"[读取] {ticker}: {info.get('longName')}")
+            print(f"[fetched] {ticker}: {info.get('longName')}")
             infos.append(info)
     return infos, failed
 
@@ -220,25 +224,25 @@ def fetch(tickers, day=None):
 def main():
     day = date.fromisoformat(sys.argv[1]) if len(sys.argv) > 1 else None
     if day and day >= date.today():
-        sys.exit("补录日期必须早于今天")
+        sys.exit("The backfill date must be before today")
     infos, failed = fetch(TICKERS, day)
     if infos:
         merge_sql = build_merge_sql()
-        # 全部成功才提交；中途出错则一条都不写入
+        # Commit only if every row succeeds; on error nothing is written
         with connect() as connection, connection.cursor() as cursor:
             inserted = updated = 0
             for info in infos:
-                # 当天已有记录时不补录，避免覆盖或重复
+                # Skip days that already have a row, to avoid duplicates
                 if day and has_row_for_day(cursor, info, day):
-                    print(f"[跳过] {info['symbol']}: {day} 已有数据")
+                    print(f"[skipped] {info['symbol']}: already has data for {day}")
                     continue
                 row = cursor.execute(merge_sql, (json.dumps(info, ensure_ascii=False),)).fetchone()
                 inserted += row[0]
                 updated += row[1]
             connection.commit()
-        print(f"写入完成：新增 {inserted} 行，更新 {updated} 行")
+        print(f"Done: {inserted} rows inserted, {updated} rows updated")
     if failed:
-        sys.exit(f"以下代码没有写入：{', '.join(failed)}")
+        sys.exit(f"Not loaded: {', '.join(failed)}")
 
 
 if __name__ == "__main__":

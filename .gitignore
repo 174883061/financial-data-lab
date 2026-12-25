@@ -1,4 +1,4 @@
-# 连接信息和密钥
+# Connection settings and keys
 liquibase/liquibase.properties
 liquibase/snowflake-driver.properties
 *.p8
@@ -6,5 +6,5 @@ liquibase/snowflake-driver.properties
 
 target/
 
-# 运行日志
+# Run logs
 logs/

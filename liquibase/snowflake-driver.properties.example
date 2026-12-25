@@ -1,9 +1,9 @@
-# 复制为 snowflake-driver.properties 后填写（该文件已被 git 忽略）
-# 路径用正斜杠；私钥不要放在项目文件夹里
-# 私钥须用 PBE-SHA1-3DES 加密（在 Git Bash 中生成）：
+# Copy to snowflake-driver.properties (ignored by git) and fill in your values there
+# Use forward slashes in the path; keep the private key outside the project folder
+# The key must be encrypted with PBE-SHA1-3DES (generate it in Git Bash):
 #   openssl genrsa 2048 | openssl pkcs8 -topk8 -v1 PBE-SHA1-3DES -out ~/.snowflake/rsa_key.p8
-# snowflake-jdbc 4.4.2 在此环境下无法读取 AES 加密（-v2 aes-256-cbc）的私钥
+# snowflake-jdbc 4.4.2 could not read AES-encrypted keys (-v2 aes-256-cbc) in testing
 private_key_file=C:/Users/<you>/.snowflake/rsa_key.p8
-private_key_file_pwd=<私钥密码>
-# 避免 Java 17 上 Arrow 结果格式的兼容问题
+private_key_file_pwd=<KEY_PASSPHRASE>
+# Avoids Arrow result format issues on Java 17
 JDBC_QUERY_RESULT_FORMAT=JSON

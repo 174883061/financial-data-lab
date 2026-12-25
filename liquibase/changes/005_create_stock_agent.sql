@@ -1,26 +1,26 @@
 --liquibase formatted sql
 
---changeset lili:005-create-stock-agent splitStatements:false
---comment: 用自然语言查询 STOCK_INFO 的 Cortex Agent
+--changeset lili:005-create-stock-agent splitStatements:false runOnChange:true
+--comment: Cortex Agent that answers natural language questions about STOCK_INFO
 CREATE OR REPLACE AGENT STOCK_AGENT
-  COMMENT = '用自然语言查询股票信息'
-  PROFILE = '{"display_name": "股票助手", "color": "blue"}'
+  COMMENT = 'Answers natural language questions about stocks'
+  PROFILE = '{"display_name": "Stock Assistant", "color": "blue"}'
   FROM SPECIFICATION
   $$
   models:
     orchestration: auto
   instructions:
-    response: "用用户提问的语言简洁回答。说明数据的行情时间和币种。只依据查询到的数据回答，没有的数据就直说，不提供投资建议。"
-    orchestration: "所有关于股票价格、估值、财务或公司信息的问题，都使用 StockAnalyst 工具查询。"
+    response: "Answer concisely in the language of the user's question. State the market time and currency of the data. Use only the queried data, say so when data is missing, and do not give investment advice."
+    orchestration: "Use the StockAnalyst tool for every question about stock prices, valuation, financials or company information."
     sample_questions:
-      - question: "苹果和微软谁的市值更高？"
-      - question: "比较两家公司的市盈率和净利率"
-      - question: "现价离分析师平均目标价还有多少空间？"
+      - question: "Which has the higher market cap, Apple or Microsoft?"
+      - question: "Compare the P/E ratio and profit margin of Apple and Microsoft"
+      - question: "How far is each stock from its mean analyst target price?"
   tools:
     - tool_spec:
         type: "cortex_analyst_text_to_sql"
         name: "StockAnalyst"
-        description: "查询股票的价格、市值、估值、股息、财务指标和分析师评级"
+        description: "Queries stock prices, market cap, valuation, dividends, financials and analyst ratings"
   tool_resources:
     StockAnalyst:
       semantic_view: "FINANCIAL_DATA_LAB.RAW.STOCK_INFO_SV"

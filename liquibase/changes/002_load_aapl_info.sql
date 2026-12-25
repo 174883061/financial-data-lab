@@ -1,7 +1,7 @@
 --liquibase formatted sql
 
 --changeset lili:002-load-aapl-info splitStatements:false stripComments:false
---comment: 导入 AAPL_info.txt；splitStatements 必须为 false，因为 JSON 文本中含有分号
+--comment: Load AAPL from AAPL_info.txt; splitStatements must stay false because the JSON contains semicolons
 MERGE INTO STOCK_INFO t
 USING (
     SELECT

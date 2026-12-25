@@ -1,7 +1,7 @@
 --liquibase formatted sql
 
 --changeset lili:003-load-msft-info splitStatements:false stripComments:false
---comment: 导入 AAPL_info.txt 中的微软（MSFT）数据；splitStatements 必须为 false，因为 JSON 文本中含有分号
+--comment: Load MSFT from AAPL_info.txt; splitStatements must stay false because the JSON contains semicolons
 MERGE INTO STOCK_INFO t
 USING (
     SELECT
