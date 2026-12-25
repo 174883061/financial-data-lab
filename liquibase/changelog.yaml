@@ -1,0 +1,17 @@
+# 按顺序执行；新的变更在末尾加一条 include
+databaseChangeLog:
+  - include:
+      file: changes/001_create_stock_info.sql
+      relativeToChangelogFile: true
+  - include:
+      file: changes/002_load_aapl_info.sql
+      relativeToChangelogFile: true
+  - include:
+      file: changes/003_load_msft_info.sql
+      relativeToChangelogFile: true
+  - include:
+      file: changes/004_create_stock_info_semantic_view.sql
+      relativeToChangelogFile: true
+  - include:
+      file: changes/005_create_stock_agent.sql
+      relativeToChangelogFile: true
