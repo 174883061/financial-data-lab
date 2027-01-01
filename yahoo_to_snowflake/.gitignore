@@ -1,0 +1,4 @@
+# Connection settings
+config.toml
+
+__pycache__/
