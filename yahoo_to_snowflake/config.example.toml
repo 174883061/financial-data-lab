@@ -1,0 +1,14 @@
+# Copy to config.toml (ignored by git) and fill in your values there
+[snowflake]
+account = "<ORG>-<ACCOUNT>"
+user = "<LOGIN_NAME>"
+role = "<ROLE>"
+warehouse = "COMPUTE_WH"
+# The database and schema must already exist; the table is created on the first run
+database = "FINANCIAL_DATA_LAB"
+schema = "RAW"
+table = "YAHOO_STOCK_SNAPSHOT"
+# Use forward slashes in the path
+private_key_file = "C:/Users/<you>/.snowflake/rsa_key.p8"
+# Single quotes keep backslashes as they are; leave empty if the key is not encrypted
+private_key_passphrase = ''

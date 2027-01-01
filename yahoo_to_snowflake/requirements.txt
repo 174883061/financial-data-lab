@@ -1,0 +1,3 @@
+cryptography
+snowflake-connector-python
+yfinance
